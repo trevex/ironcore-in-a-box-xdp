@@ -6,8 +6,8 @@ resources:
 
 images:
   - name: dpservice
-    newName: ghcr.io/ironcore-dev/dpservice
-    newTag: v0.3.22
+    newName: ghcr.io/trevex/dpservice-xdp
+    newTag: dev
 
 patches:
   - path: dpservice-tap.yaml

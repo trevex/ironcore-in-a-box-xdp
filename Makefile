@@ -63,11 +63,16 @@ render-public-vip-overlays: guard-cluster ## Render runtime kustomize overlays f
 prepare-local-config: ## Copy base/cluster to .tmp/config and apply local mutations
 	@hack/prepare-local-config.sh
 
+DPSERVICE_XDP_IMAGE ?= ghcr.io/trevex/dpservice-xdp:dev
+LIBVIRT_PROVIDER_TAP_IMAGE ?= ghcr.io/trevex/libvirt-provider-tap:dev
+
 .PHONY: kind-load-libvirt-provider
-kind-load-libvirt-provider: guard-cluster ## Load local libvirt-provider image into kind cluster
-ifdef LIBVIRT_PROVIDER_IMAGE_TAG
-	$(KIND_CTX) load docker-image ghcr.io/ironcore-dev/libvirt-provider:$(LIBVIRT_PROVIDER_IMAGE_TAG)
-endif
+kind-load-libvirt-provider: guard-cluster ## Load the local libvirt-provider-tap image into kind
+	$(KIND_CTX) load docker-image $(LIBVIRT_PROVIDER_TAP_IMAGE)
+
+.PHONY: kind-load-dpservice
+kind-load-dpservice: guard-cluster ## Load the local dpservice-xdp image into kind
+	$(KIND_CTX) load docker-image $(DPSERVICE_XDP_IMAGE)
 
 kind-cluster: kind ## Create a kind cluster
 	$(KIND_CTX) create cluster --image $(KIND_IMAGE) --config kind/kind-config.yaml
@@ -104,7 +109,7 @@ metalbond: prepare-local-config guard-cluster kubectl ## Install metalbond
 metalbond-client: render-public-vip-overlays guard-cluster kubectl ## Install metalbond-client
 	$(KUBECTL_CTX) apply -k $(if $(wildcard $(PUBLIC_VIP_RUNTIME_OVERLAYS_DIR)/metalbond-client),"$(PUBLIC_VIP_RUNTIME_OVERLAYS_DIR)/metalbond-client",cluster/local/metalbond-client)
 
-dpservice: prepare-local-config guard-cluster kubectl ## Install dpservice
+dpservice: kind-load-dpservice prepare-local-config guard-cluster kubectl ## Install dpservice (xdp-dp)
 	$(KUBECTL_CTX) apply -k .tmp/config/cluster/local/dpservice
 
 metalnet: prepare-local-config guard-cluster kubectl ## Install metalnet

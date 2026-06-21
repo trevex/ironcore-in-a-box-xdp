@@ -13,6 +13,11 @@ spec:
               cpu: 200m
               memory: 256Mi
         - name: provider
+          # Bind guest NICs to the dataplane tap as a plain tap (libvirt type='ethernet') instead
+          # of macvtap, so the guest's egress arrives as RX on the tap and the XDP datapath sees it.
+          # (Our libvirt-provider-tap fork adds this flag; macvtap remains the upstream default.)
+          args:
+            - --network-interface-direct-mode=tap
           resources:
             limits:
               cpu: 200m

@@ -6,66 +6,94 @@ metadata:
 spec:
   template:
     spec:
-      # Delete the init container from the base
       initContainers:
+      # Drop the upstream DPDK init container.
       - name: init-dpservice
         $patch: delete
+      # Create the kernel tap pool that DPDK's net_tap PMD used to materialize. xdp-dp attaches XDP
+      # to pre-existing netdevs (it does not create taps), so this initContainer makes them with the
+      # SAME names + MACs metalnet's hardcoded pool and libvirt's by-name binding expect. Persistent
+      # taps (ip tuntap sets IFF_PERSIST) so they outlive this container for xdp-dp + qemu to share
+      # (hostNetwork → the node netns). Same image as the datapath (it ships iproute2).
+      - name: init-taps
+        image: ghcr.io/trevex/dpservice-xdp:dev
+        securityContext:
+          privileged: true
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          set -eu
+          for n in 0 1; do
+            ip tuntap add dev dtap$n mode tap 2>/dev/null || true
+            ip link set dev dtap$n address 22:22:22:22:22:0$n
+            ip link set dev dtap$n up
+          done
+          for n in 0 1 2 3; do
+            ip tuntap add dev dtapvf_$n mode tap 2>/dev/null || true
+            ip link set dev dtapvf_$n address 66:66:66:66:66:0$n
+            ip link set dev dtapvf_$n up
+          done
+          ip link show
       containers:
+      # Drop the upstream prometheus metrics sidecar (DPDK-specific).
       - name: prometheus-agent
         $patch: delete
       - name: dpservice
-        # Override the command and args for dpservice:
-        command:
-        - dpservice-bin
+        # Run the XDP datapath instead of dpservice-bin. Flags map dpservice's ioiab config:
+        #   --grpc-port 1337 -> --addr [::]:1337 ; --pf0 dtap0 -> --uplink dtap0 ;
+        #   --ipv6 -> --local-underlay ; plus the overlay gateways the datapath answers ARP/ND for
+        #   and the DHCP options. --gateway-mac is the underlay next hop (placeholder single-node;
+        #   guest-to-guest uses the local fast path, no real encap egress).
+        command: ["/usr/local/bin/xdp-dp"]
         args:
-        - "-l"
-        - "0,1"
-        - "--log-level=user*:8"
-        - "--no-huge"
-        - "-m 2048"
-        - "--no-pci"
-        - "--vdev=net_tap0,iface=dtap0,mac=22:22:22:22:22:00"
-        - "--vdev=net_tap1,iface=dtap1,mac=22:22:22:22:22:01"
-        - "--vdev=net_tap2,iface=dtapvf_0,mac=66:66:66:66:66:00"
-        - "--vdev=net_tap3,iface=dtapvf_1,mac=66:66:66:66:66:01"
-        - "--vdev=net_tap4,iface=dtapvf_2,mac=66:66:66:66:66:02"
-        - "--vdev=net_tap5,iface=dtapvf_3,mac=66:66:66:66:66:03"
-        - "--"
-        - "--pf0=dtap0"
-        - "--pf1=dtap1"
-        - "--vf-pattern=dtapvf_"
-        - "--nic-type=tap"
-        - "--ipv6=2001:db8:fefe::1"
-        - "--enable-ipv6-overlay"
-        - "--dhcp-mtu=1450"
-        - "--dhcp-dns=8.8.4.4"
-        - "--dhcp-dns=8.8.8.8"
-        - "--dhcpv6-dns=2001:4860:4860::6464"
-        - "--dhcpv6-dns=2002:4861:4861::6464"
-        - "--grpc-port=1337"
-        - "--no-stats"
-        - "--color=auto"
-        - "--no-offload"
-        # Add resource limits and requests
+        - serve
+        - --addr
+        - "[::]:1337"
+        - --uplink
+        - dtap0
+        - --local-underlay
+        - "2001:db8:fefe::1"
+        - --gateway
+        - "169.254.0.1"
+        - --gateway6
+        - "fe80::1"
+        - --gateway-mac
+        - "22:22:22:22:22:00"
+        - --dhcp-mtu
+        - "1450"
+        - --dhcp-dns
+        - "8.8.4.4"
+        - --dhcp-dns
+        - "8.8.8.8"
+        - --dhcpv6-dns
+        - "2001:4860:4860::6464"
+        - --dhcpv6-dns
+        - "2002:4861:4861::6464"
         resources:
           requests:
-            memory: "2Gi"
+            memory: "256Mi"
             hugepages-1Gi: 4Gi
             $patch: delete
-            cpu: "2"
+            cpu: "200m"
           limits:
-            memory: "4Gi"
+            memory: "512Mi"
             hugepages-1Gi: 4Gi
             $patch: delete
-            cpu: "2"
+            cpu: "1"
         volumeMounts:
-        # do not mount hugepages
+        # No hugepages/temp for xdp-dp.
         - name: hugepages
           $patch: delete
-        # Remove the "temp" mount
         - name: temp
           $patch: delete
-      # Remove the "temp" volume from the pod:
+        # Kernel BTF for the aya loader (CO-RE). hostPath so the pod sees the node's BTF.
+        - name: btf
+          mountPath: /sys/kernel/btf
+          readOnly: true
       volumes:
       - name: temp
         $patch: delete
+      - name: btf
+        hostPath:
+          path: /sys/kernel/btf
+          type: Directory

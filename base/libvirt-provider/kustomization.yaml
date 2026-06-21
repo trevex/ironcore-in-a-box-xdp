@@ -11,8 +11,8 @@ images:
     newName: ghcr.io/ironcore-dev/ironcore-machinepoollet
     newTag: v0.4.1
   - name: libvirt-provider
-    newName: ghcr.io/ironcore-dev/libvirt-provider
-    newTag: v0.3.1
+    newName: ghcr.io/trevex/libvirt-provider-tap
+    newTag: dev
 
 patches:
   - path: patch-manager-daemonset.yaml
