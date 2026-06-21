@@ -93,6 +93,9 @@ prepare: prepare-local-config kubectl cmctl kind-cluster ## Prepare the environm
 
 ironcore: prepare kubectl ## Install the ironcore
 	$(KUBECTL_CTX) apply -k .tmp/config/cluster/local/ironcore
+	@echo "Waiting for the aggregated compute.ironcore.dev API to be served (avoids the MachineClass apply race)..."
+	@timeout 300 sh -c 'until $(KUBECTL_CTX) get machineclasses.compute.ironcore.dev >/dev/null 2>&1; do sleep 3; done' \
+		|| { echo "ERROR: compute.ironcore.dev API not served within 300s (ironcore-apiserver not Ready)"; exit 1; }
 
 ironcore-net: render-public-vip-overlays guard-cluster kubectl ## Install the ironcore-net
 	$(KUBECTL_CTX) apply -k $(if $(wildcard $(PUBLIC_VIP_RUNTIME_OVERLAYS_DIR)/ironcore-net),"$(PUBLIC_VIP_RUNTIME_OVERLAYS_DIR)/ironcore-net",cluster/local/ironcore-net)
