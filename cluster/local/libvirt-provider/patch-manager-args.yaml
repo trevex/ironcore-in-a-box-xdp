@@ -25,6 +25,10 @@ spec:
             - --libvirt-uri=qemu:///system
             - --libvirt-provider-dir=/var/lib/libvirt-provider
             - --network-interface-plugin-name=apinet
+            # Bind guest NICs to the dataplane tap as a plain tap (libvirt type='ethernet') so the
+            # guest's egress arrives as RX on the tap and the XDP datapath sees it (vs macvtap,
+            # where egress is TX on the lower tap and invisible to XDP). Fork-only flag; default macvtap.
+            - --network-interface-direct-mode=tap
             - --gc-resync-interval=5s
             - --gc-vm-graceful-shutdown-timeout=0
             - --apinet-node-name=local.$(NODE_NAME)
