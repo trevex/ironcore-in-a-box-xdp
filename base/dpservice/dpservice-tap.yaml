@@ -23,13 +23,17 @@ spec:
         args:
         - |
           set -eu
+          # vnet_hdr (IFF_VNET_HDR) is required for vhost-net on the tap. Force-recreate
+          # (del+add) so the flag applies even to pre-existing taps from an older init.
           for n in 0 1; do
-            ip tuntap add dev dtap$n mode tap 2>/dev/null || true
+            ip link del dev dtap$n 2>/dev/null || true
+            ip tuntap add dev dtap$n mode tap vnet_hdr
             ip link set dev dtap$n address 22:22:22:22:22:0$n
             ip link set dev dtap$n up
           done
           for n in 0 1 2 3; do
-            ip tuntap add dev dtapvf_$n mode tap 2>/dev/null || true
+            ip link del dev dtapvf_$n 2>/dev/null || true
+            ip tuntap add dev dtapvf_$n mode tap vnet_hdr
             ip link set dev dtapvf_$n address 66:66:66:66:66:0$n
             ip link set dev dtapvf_$n up
           done

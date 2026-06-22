@@ -33,7 +33,10 @@ spec:
             - --gc-vm-graceful-shutdown-timeout=0
             - --apinet-node-name=local.$(NODE_NAME)
             - --enable-hugepages=false
-            - --preferred-domain-types=qemu
+            # KVM (not TCG) so libvirt can enable vhost-net for the guest NIC — vhost needs KVM;
+            # under TCG (domain type 'qemu') libvirt silently drops it. Nested KVM is available on
+            # the kind node (/dev/kvm present); libvirt-provider falls back to qemu if unavailable.
+            - --preferred-domain-types=kvm
             - --preferred-machine-types=virt,pc-q35
             - --volume-cache-policy=writeback
             - --zap-log-level=3

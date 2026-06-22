@@ -25,6 +25,10 @@ spec:
               name: supported-machine-classes
             - mountPath: /var/lib/libvirt-provider
               name: libvirt-images
+            # Expose /dev/vhost-net so libvirt enables vhost-net (vhost=on) for the guest virtio-net
+            # NIC. A privileged container gets its own minimal /dev, so mount the node device in.
+            - mountPath: /dev/vhost-net
+              name: vhost-net
       volumes:
         - name: supported-machine-classes
           configMap:
@@ -32,3 +36,7 @@ spec:
         - name: libvirt-images
           hostPath:
             path: /var/lib/libvirt-provider
+        - name: vhost-net
+          hostPath:
+            path: /dev/vhost-net
+            type: CharDevice
