@@ -1,0 +1,29 @@
+apiVersion: compute.ironcore.dev/v1alpha1
+kind: Machine
+metadata:
+  name: webapp2
+spec:
+  volumes:
+    - name: rootdisk
+      localDisk:
+        image: ghcr.io/ironcore-dev/os-images/virtualization/gardenlinux:latest
+  networkInterfaces:
+    - name: default
+      networkInterfaceRef:
+        name: webapp2
+  machineClassRef:
+    name: t3-small
+  ignitionRef:
+    name: ignition
+---
+apiVersion: networking.ironcore.dev/v1alpha1
+kind: NetworkInterface
+metadata:
+  name: webapp2
+spec:
+  networkRef:
+    name: webapp
+  ipFamilies:
+    - IPv4
+  ips:
+    - value: 10.0.0.2 # internal IP
